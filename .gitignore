@@ -1,1 +1,10 @@
 Data/
+.ipynb_checkpoints/
+build/
+*.vcd
+*.mp4
+*.zip
+# Vivado
+*.jou
+*.log
+.Xil/

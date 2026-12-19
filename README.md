@@ -1,55 +1,122 @@
-# LoadSense: FPGA-Accelerated Edge AI for Real-Time Peak Demand Shaving
-
 <div align="center">
-  <img src="https://img.shields.io/badge/FPGA-Verilog-blue?style=flat-square&logo=c" alt="Verilog RTL" />
-  <img src="https://img.shields.io/badge/Machine%20Learning-Python-blue?logo=python&logoColor=white&style=flat-square" alt="Python ML" />
-  <img src="https://img.shields.io/badge/Status-Active-success.svg?style=flat-square" alt="Status" />
+
+<img src="assets/banner.svg" alt="LoadSense: FPGA-accelerated edge AI for peak demand shaving" width="100%"/>
+
+<br/>
+
+[![RTL simulation](https://github.com/theadarshbalaji/LoadSense/actions/workflows/simulate.yml/badge.svg)](https://github.com/theadarshbalaji/LoadSense/actions/workflows/simulate.yml)
+![Verilog](https://img.shields.io/badge/RTL-Verilog-1f6feb?style=flat-square)
+![FPGA](https://img.shields.io/badge/FPGA-Kintex--7-f47230?style=flat-square)
+![Python](https://img.shields.io/badge/ML-scikit--learn-3776ab?style=flat-square&logo=python&logoColor=white)
+![Hackathon](https://img.shields.io/badge/AMD%20%C3%97%20IEEE-FPGA%20Hackathon%202026-f2a600?style=flat-square)
+
+**[Demo video](#-demo) · [How it works](#-how-it-works) · [Results](#-results) · [Run it](#-run-it-yourself) · [Technical report](docs/LoadSense_Technical_Report.md)**
+
 </div>
 
-**LoadSense** is an Edge AI-driven smart energy controller implemented entirely on an FPGA. It provides real-time peak load detection and automated peak shaving mitigation at the edge, effectively circumventing demand-charge tariffs and power grid stress. 
+---
 
-By analyzing real-time global active power trends from a sliding window of historical consumption data, a robust Multi-Layer Perceptron (MLP) accurately predicts imminent power peaks. Upon detection, a hardware-based Peak Shaving Controller dynamically mitigates the peak using a user-configurable, sub-millisecond priority switching system—without ever relying on laggy, cloud-based architectures.
+LoadSense is a smart-energy controller that runs **entirely in FPGA logic**. A tiny neural network looks at the last 16 power readings and predicts whether the *next* one will spike above the 85th-percentile demand level. If it will, a hardware controller acts on the relays straight away. Critical loads (medical equipment, fridge) stay on the grid, and non-critical loads (washer, EV charger) are **shed**, **rescheduled**, or **shifted to solar or battery**.
 
-## 🌟 Key Features
+It needs no cloud or microcontroller: inference to relay decision takes **950 ns at 100 MHz** and uses **one DSP slice**.
 
-- **Real-Time Edge AI Logic:** Neural network inference (MLP) deployed strictly on FPGA hardware logic, ensuring completely deterministic, microsecond-level latency control.
-- **Priority-Based Dynamic Load Shedding:** Evaluates user-assigned load priorities and conditionally turns off or reschedules non-critical machines (e.g., Washers, EVs) while maintaining constant power to critical systems (e.g., Medical Equipment, Refrigerators).
-- **Seamless Renewable Auto-Switching:** Includes strategies to instantly disconnect heavy grid loads and push them perfectly over to alternative renewable energy systems (solar or battery storage) without breaking power supply.
-- **Resource-Optimized Hardware Co-Design:** Built around a time-multiplexed, single-multiplier MAC (Multiply-Accumulate) engine on the RTL to deeply minimize DSP footprint. It employs Q4.12 fixed-point math and a pure 8-bit LUT-based Tanh approximation for blazing fast activations.
+<table>
+<tr>
+<td align="center"><b>950 ns</b><br/><sub>prediction latency<br/>(95 cycles @ 100 MHz)</sub></td>
+<td align="center"><b>96.95%</b><br/><sub>test accuracy</sub></td>
+<td align="center"><b>93%</b><br/><sub>recall on demand spikes</sub></td>
+<td align="center"><b>285 LUT · 146 FF</b><br/><sub>1 DSP, under 1% of a Kintex-7</sub></td>
+<td align="center"><b>0.093 W</b><br/><sub>total on-chip power</sub></td>
+</tr>
+</table>
 
-## 📖 Problem Statement
+## 🎬 Demo
 
-Modern power architectures in residential or commercial complexes frequently suffer from unpredictable demand spikes when multiple high-load appliances operate simultaneously. This drives up utility bills and destabilizes energy grids. 
+<div align="center">
+<a href="https://drive.google.com/file/d/1hY0Agr6uC9YSOEl3Wt-HpUqxWSTADT84/view?usp=sharing"><img src="assets/demo_thumbnail.jpg" alt="Watch the LoadSense demo video" width="80%"/></a>
+</div>
 
-Reactive threshold-breaking solutions often act *after* the peak is recorded. Alternatively, complex cloud-based deep learning methods force private residential telemetry onto continuous data streams over inherently unstable ISP lines. LoadSense provides local, pre-emptive ML prediction fused directly with bare-metal relay actuation. 
+## 🧠 How it works
 
-## 🛠️ System Architecture
+<img src="assets/architecture.svg" alt="LoadSense architecture: power samples feed the MLP, whose peak flag drives the shaving controller" width="100%"/>
 
-The project unites sophisticated model development with uncompromised, bare-metal hardware execution:
+| Stage | What happens |
+|---|---|
+| **1. Train** ([`main.ipynb`](main.ipynb)) | 20,000 minutes of the [UCI household power dataset](https://archive.ics.uci.edu/ml/datasets/individual+household+electric+power+consumption) become 16-sample sliding windows labelled *"does the next minute break the 85th percentile?"*. Spike windows are oversampled to a balanced set of 26,780 sequences, and the model's weights are exported as Q4.12 integers. |
+| **2. Infer** ([`mlp16_4_2_1.v`](Verilog/Design/mlp16_4_2_1.v)) | A 16 → 4 → 2 → 1 MLP (81 parameters) runs on an FSM that **time-multiplexes a single multiplier** across every multiply-accumulate. A [`tanhlut.v`](Verilog/Design/tanhlut.v) lookup table replaces the transcendental maths. |
+| **3. Act** ([`shaving_logic.v`](Verilog/Design/shaving_logic.v)) | When `peak_detected` arrives, the controller keeps medical and fridge loads on the grid and applies the user's chosen strategy to the washer and EV charger. |
 
-1. **Python Data Pipeline (`main.ipynb`):** A sequence processing the *UCI Household Power Consumption* dataset using manual minority-class oversampling to emphasize tracking the 85th-percentile critical load events.
-2. **Neural Network Hardware Engine (`mlp_16_4_2_1` module):** A 16-4-2-1 fully connected structure synthesized into Verilog `Q4.12` arrays, predicting whether the very next active power timestep will break the threshold.
-3. **Hardware Peak Shaving Controller (`peak_shaving_controller` module):** Directly executes upon the inference assertion flag, cutting GPIO enable pins matching out low-priority sockets, or launching timer-based rescheduling routines.
+### The three strategies
 
-## 📂 Repository Structure
+| `user_strategy` | Behaviour during a peak | When the peak passes |
+|---|---|---|
+| `1`: **Shed** | Washer and EV switched off | Back on the grid at once |
+| `2`: **Reschedule** | Washer and EV switched off | Stay off until `current_time ≥ reschedule_time` |
+| `0` / `3`: **Shift** (default) | Washer and EV moved to `alt_power_en` (solar or battery) | Back on the grid at once |
 
-- `LoadSense_Technical_Report.md`: Full technical publication abstract outlining system viability, datasets, equations, logic synthesis footprint, and novelty factors.
-- `LoadSense_description.txt`: The foundational design document and architectural spec for the overall framework.
-- `main.ipynb`: A Python/Jupyter Notebook used to load and sanitize data (`Data/`), instantiate Scikit-Learn `MLPClassifier`, optimize predictive thresholds, balance classes, train the algorithm, and cleanly print the network weights directly formatted for Verilog arrays.
-- `Verilog.v`: The principal RTL implementation containing all synthesis modules: 
-  - `loadsense_top`: Overall design wrapper.
-  - `tanh_lut`: Dedicated hyperbolic tangent ROM table.
-  - `mlp_16_4_2_1` / `peak_shaving_controller`: The core ML inference and load-switching State Machines.
-- `Data/`: Directory originally intended for `.txt`/`.csv` historical electrical metrics. 
+<img src="assets/waveforms.svg" alt="Simulated relay outputs for the three strategies" width="100%"/>
 
-## 📊 Performance & Results
+<sub>Waveforms produced from this repo's own testbench with Icarus Verilog. The original Vivado timing-simulation captures are in <a href="docs/images">docs/images</a>.</sub>
 
-- **Predictive Accuracy:** Achieves **~96.95% accuracy** on the comprehensive test subset.
-- **Spike Detection (Recall):** Leverages aggressive class balancing to detect an impressive **93% of all impending load spikes** (Class 1 Recall). 
-- **Latency Control:** Full multi-layer inference cycle spans only a minimal set of FSM clock ticks, vastly outperforming software microcontrollers and achieving microsecond response readiness.
+## 📊 Results
 
-## 🚀 Getting Started
+**Model (software, held-out 20% test split)**
 
-1. **Model Regeneration:** Run `main.ipynb` to parse your data inside `Data/`, tune neural dimensions, and serialize Verilog-compliant `w1`, `b1`, `w2`, etc. weight matrices.
-2. **Setup FPGA Synthesizer:** Create a new project in Xilinx Vivado or Intel Quartus. Import `Verilog.v` as your top module. Paste the regenerated weight offsets inside the `initial` block of `mlp_16_4_2_1`. 
-3. **I/O Mapping and Synthesis:** Map `grid_power_en[3:0]` and `alt_power_en[3:0]` wires strictly to exterior PMODs or I/O pins connected to your Solid State Relays (SSR). Synthesize, route, and program device. 
+| Metric | Value |
+|---|---|
+| Accuracy | 96.95% |
+| Spike precision / recall / F1 | 0.79 / **0.93** / 0.86 |
+| Recall without class balancing | 0.85 |
+
+**Hardware (Xilinx Kintex-7 `xc7k70tfbv676-1`, Vivado, 100 MHz)**
+
+| Resource | Used |
+|---|---|
+| LUTs | 285 |
+| Flip-flops | 146 |
+| DSP48E1 | 1 |
+| Latency | 95 cycles = 950 ns |
+| Total on-chip power | 0.093 W (0.011 W dynamic) |
+
+## 🚀 Run it yourself
+
+**Simulate** (needs [Icarus Verilog](https://steveicarus.github.io/iverilog/)):
+
+```bash
+git clone https://github.com/theadarshbalaji/LoadSense.git
+cd LoadSense
+make sim        # runs the self-checking testbench for every strategy
+make waves      # optional: open the VCD in GTKWave
+```
+
+The same testbench runs in GitHub Actions on every push (see the badge at the top).
+
+**Synthesize:** create a Vivado project, add `Verilog/Design/*.v` with `loadsensetop` as the top module, constrain `clk` to 100 MHz (`create_clock -period 10.000`), and map `grid_power_en[3:0]` and `alt_power_en[3:0]` to the pins that drive your relays.
+
+**Retrain:** put `household_power_consumption.txt` from the UCI dataset in `Data/`, run `main.ipynb`, and paste the printed Q4.12 weights into the `initial` block of `mlp16_4_2_1.v`.
+
+## 📁 Repository layout
+
+```
+LoadSense/
+├── Verilog/
+│   ├── Design/
+│   │   ├── loadsense_top.v        # top level: wires the MLP to the controller
+│   │   ├── mlp16_4_2_1.v          # shared-MAC neural network FSM
+│   │   ├── tanhlut.v              # tanh lookup table
+│   │   └── shaving_logic.v        # peak-shaving relay controller
+│   └── Simulation/
+│       ├── tb_loadsense.v             # original phase-by-phase testbench
+│       └── tb_loadsense_selfcheck.v   # automated pass/fail testbench (used by CI)
+├── main.ipynb                     # data prep, training, Q4.12 weight export
+├── docs/
+│   ├── LoadSense_Technical_Report.md / .pdf
+│   └── images/                    # Vivado block diagram + strategy waveforms
+├── assets/                        # logo, banner, diagrams
+├── Makefile
+└── .github/workflows/simulate.yml
+```
+
+## 👥 Team
+
+Built for the **AMD × IEEE FPGA Hackathon 2026** by **[Adarsh Balaji](https://www.linkedin.com/in/theadarshbalaji/)** (team lead) and **Mukund Ashrith Srimal**, BITS Pilani Hyderabad.
