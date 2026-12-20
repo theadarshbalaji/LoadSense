@@ -1,20 +1,12 @@
-<div align="center">
+# LoadSense
 
-<img src="assets/banner.svg" alt="LoadSense: FPGA-accelerated edge AI for peak demand shaving" width="100%"/>
-
-<br/>
+**A neural network etched into FPGA logic that predicts household power spikes and switches loads in 950 ns, with no cloud and no microcontroller.**
 
 [![RTL simulation](https://github.com/theadarshbalaji/LoadSense/actions/workflows/simulate.yml/badge.svg)](https://github.com/theadarshbalaji/LoadSense/actions/workflows/simulate.yml)
-![Verilog](https://img.shields.io/badge/RTL-Verilog-8a9a1a?style=flat-square)
-![FPGA](https://img.shields.io/badge/FPGA-Kintex--7-b8c42a?style=flat-square)
-![Python](https://img.shields.io/badge/ML-scikit--learn-ff3d81?style=flat-square&logo=python&logoColor=white)
-![Hackathon](https://img.shields.io/badge/AMD%20%C3%97%20IEEE-FPGA%20Hackathon%202026-5f6b12?style=flat-square)
 
-**[Demo video](#-demo) · [How it works](#-how-it-works) · [Results](#-results) · [Run it](#-run-it-yourself) · [Technical report](docs/LoadSense_Technical_Report.md)**
+`Verilog` `Kintex-7` `Vivado` `scikit-learn` `TensorFlow`
 
-</div>
-
----
+AMD × IEEE FPGA Hackathon 2026 · [Demo video](#-demo) · [How it works](#-how-it-works) · [Results](#-results) · [Run it](#-run-it-yourself) · [Technical report](docs/LoadSense_Technical_Report.md)
 
 LoadSense is a smart-energy controller that runs **entirely in FPGA logic**. A tiny neural network looks at the last 16 power readings and predicts whether the *next* one will spike above the 85th-percentile demand level. If it will, a hardware controller acts on the relays straight away. Critical loads (medical equipment, fridge) stay on the grid, and non-critical loads (washer, EV charger) are **shed**, **rescheduled**, or **shifted to solar or battery**.
 
@@ -112,7 +104,7 @@ LoadSense/
 ├── docs/
 │   ├── LoadSense_Technical_Report.md / .pdf
 │   └── images/                    # Vivado block diagram + strategy waveforms
-├── assets/                        # logo, banner, diagrams
+├── assets/                        # logo and diagrams
 ├── Makefile
 └── .github/workflows/simulate.yml
 ```
