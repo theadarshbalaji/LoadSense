@@ -5,10 +5,10 @@
 <br/>
 
 [![RTL simulation](https://github.com/theadarshbalaji/LoadSense/actions/workflows/simulate.yml/badge.svg)](https://github.com/theadarshbalaji/LoadSense/actions/workflows/simulate.yml)
-![Verilog](https://img.shields.io/badge/RTL-Verilog-1f6feb?style=flat-square)
-![FPGA](https://img.shields.io/badge/FPGA-Kintex--7-f47230?style=flat-square)
-![Python](https://img.shields.io/badge/ML-scikit--learn-3776ab?style=flat-square&logo=python&logoColor=white)
-![Hackathon](https://img.shields.io/badge/AMD%20%C3%97%20IEEE-FPGA%20Hackathon%202026-f2a600?style=flat-square)
+![Verilog](https://img.shields.io/badge/RTL-Verilog-8a9a1a?style=flat-square)
+![FPGA](https://img.shields.io/badge/FPGA-Kintex--7-b8c42a?style=flat-square)
+![Python](https://img.shields.io/badge/ML-scikit--learn-ff3d81?style=flat-square&logo=python&logoColor=white)
+![Hackathon](https://img.shields.io/badge/AMD%20%C3%97%20IEEE-FPGA%20Hackathon%202026-5f6b12?style=flat-square)
 
 **[Demo video](#-demo) · [How it works](#-how-it-works) · [Results](#-results) · [Run it](#-run-it-yourself) · [Technical report](docs/LoadSense_Technical_Report.md)**
 
