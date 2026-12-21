@@ -1,16 +1,16 @@
 # LoadSense
 
-**A neural network etched into FPGA logic that predicts household power spikes and switches loads in 950 ns, with no cloud and no microcontroller.**
+**A neural network built in FPGA logic that predicts household power spikes and switches loads in 950 ns, with no cloud and no microcontroller.**
 
 [![RTL simulation](https://github.com/theadarshbalaji/LoadSense/actions/workflows/simulate.yml/badge.svg)](https://github.com/theadarshbalaji/LoadSense/actions/workflows/simulate.yml)
 
 `Verilog` `Kintex-7` `Vivado` `scikit-learn` `TensorFlow`
 
-AMD × IEEE FPGA Hackathon 2026 · [Demo video](#-demo) · [How it works](#-how-it-works) · [Results](#-results) · [Run it](#-run-it-yourself) · [Technical report](docs/LoadSense_Technical_Report.md)
+AMD × IEEE FPGA Hackathon 2026 · [Demo video](#demo) · [How it works](#how-it-works) · [Results](#results) · [Run it](#run-it-yourself) · [Technical report](docs/LoadSense_Technical_Report.md)
 
-LoadSense is a smart-energy controller that runs **entirely in FPGA logic**. A tiny neural network looks at the last 16 power readings and predicts whether the *next* one will spike above the 85th-percentile demand level. If it will, a hardware controller acts on the relays straight away. Critical loads (medical equipment, fridge) stay on the grid, and non-critical loads (washer, EV charger) are **shed**, **rescheduled**, or **shifted to solar or battery**.
+LoadSense is a smart-energy controller that runs entirely in FPGA logic. A tiny neural network looks at the last 16 power readings and predicts whether the *next* one will spike above the 85th-percentile demand level. If it will, a hardware controller acts on the relays straight away. Critical loads (medical equipment, fridge) stay on the grid, and non-critical loads (washer, EV charger) are shed, rescheduled or shifted to solar or battery.
 
-It needs no cloud or microcontroller: inference to relay decision takes **950 ns at 100 MHz** and uses **one DSP slice**.
+There's no cloud or microcontroller involved. Going from inference to a relay decision takes 950 ns at 100 MHz and uses one DSP slice.
 
 <table>
 <tr>
@@ -22,20 +22,20 @@ It needs no cloud or microcontroller: inference to relay decision takes **950 ns
 </tr>
 </table>
 
-## 🎬 Demo
+## Demo
 
 <div align="center">
 <a href="https://drive.google.com/file/d/1hY0Agr6uC9YSOEl3Wt-HpUqxWSTADT84/view?usp=sharing"><img src="assets/demo_thumbnail.jpg" alt="Watch the LoadSense demo video" width="80%"/></a>
 </div>
 
-## 🧠 How it works
+## How it works
 
 <img src="assets/architecture.svg" alt="LoadSense architecture: power samples feed the MLP, whose peak flag drives the shaving controller" width="100%"/>
 
 | Stage | What happens |
 |---|---|
 | **1. Train** ([`main.ipynb`](main.ipynb)) | 20,000 minutes of the [UCI household power dataset](https://archive.ics.uci.edu/ml/datasets/individual+household+electric+power+consumption) become 16-sample sliding windows labelled *"does the next minute break the 85th percentile?"*. Spike windows are oversampled to a balanced set of 26,780 sequences, and the model's weights are exported as Q4.12 integers. |
-| **2. Infer** ([`mlp16_4_2_1.v`](Verilog/Design/mlp16_4_2_1.v)) | A 16 → 4 → 2 → 1 MLP (81 parameters) runs on an FSM that **time-multiplexes a single multiplier** across every multiply-accumulate. A [`tanhlut.v`](Verilog/Design/tanhlut.v) lookup table replaces the transcendental maths. |
+| **2. Infer** ([`mlp16_4_2_1.v`](Verilog/Design/mlp16_4_2_1.v)) | A 16 → 4 → 2 → 1 MLP (81 parameters) runs on an FSM that time-shares a single multiplier across every multiply-accumulate. A [`tanhlut.v`](Verilog/Design/tanhlut.v) lookup table stands in for tanh. |
 | **3. Act** ([`shaving_logic.v`](Verilog/Design/shaving_logic.v)) | When `peak_detected` arrives, the controller keeps medical and fridge loads on the grid and applies the user's chosen strategy to the washer and EV charger. |
 
 ### The three strategies
@@ -50,7 +50,7 @@ It needs no cloud or microcontroller: inference to relay decision takes **950 ns
 
 <sub>Waveforms produced from this repo's own testbench with Icarus Verilog. The original Vivado timing-simulation captures are in <a href="docs/images">docs/images</a>.</sub>
 
-## 📊 Results
+## Results
 
 **Model (software, held-out 20% test split)**
 
@@ -70,7 +70,7 @@ It needs no cloud or microcontroller: inference to relay decision takes **950 ns
 | Latency | 95 cycles = 950 ns |
 | Total on-chip power | 0.093 W (0.011 W dynamic) |
 
-## 🚀 Run it yourself
+## Run it yourself
 
 **Simulate** (needs [Icarus Verilog](https://steveicarus.github.io/iverilog/)):
 
@@ -87,7 +87,7 @@ The same testbench runs in GitHub Actions on every push (see the badge at the to
 
 **Retrain:** put `household_power_consumption.txt` from the UCI dataset in `Data/`, run `main.ipynb`, and paste the printed Q4.12 weights into the `initial` block of `mlp16_4_2_1.v`.
 
-## 📁 Repository layout
+## Repository layout
 
 ```
 LoadSense/
@@ -109,6 +109,6 @@ LoadSense/
 └── .github/workflows/simulate.yml
 ```
 
-## 👥 Team
+## Team
 
-Built for the **AMD × IEEE FPGA Hackathon 2026** by **[Adarsh Balaji](https://www.linkedin.com/in/theadarshbalaji/)** (team lead) and **Mukund Ashrith Srimal**, BITS Pilani Hyderabad.
+Built for the AMD × IEEE FPGA Hackathon 2026 by [Adarsh Balaji](https://www.linkedin.com/in/theadarshbalaji/) (team lead) and Mukund Ashrith Srimal, BITS Pilani Hyderabad.
