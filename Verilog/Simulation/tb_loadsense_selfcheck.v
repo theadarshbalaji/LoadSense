@@ -20,7 +20,7 @@ module tb_loadsense_selfcheck;
 
     task infer; begin
         @(negedge clk); start = 1; @(negedge clk); start = 0;
-        cycles = 1;
+        cycles = 0;   // the last wait is for the relays, so it is not counted
         while (!nn_done) begin @(posedge clk); cycles = cycles + 1; end
         @(negedge clk);
     end endtask
